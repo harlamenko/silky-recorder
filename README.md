@@ -8,6 +8,8 @@ adds click and keystroke sounds over a music bed, and writes a finished `.mp4`.
 
 *Читать по-русски: [docs/i18n/README.ru.md](docs/i18n/README.ru.md) - подробное пошаговое руководство.*
 
+**[Создать видео через ИИ-агента: простая инструкция и готовый запрос](docs/START-HERE.ru.md).**
+
 ![demo](assets/silky-demo.gif)
 
 *The GIF above was produced by silky-recorder itself, from [`scenarios/wikipedia-en.json`](scenarios/wikipedia-en.json).*
@@ -31,7 +33,7 @@ silky-recorder makes a demo an artifact of your repository instead of a one-off 
 
 ## Install
 
-Requires Node.js 18+.
+Requires Node.js 24 or newer.
 
 ```bash
 git clone https://github.com/harlamenko/silky-recorder
@@ -78,7 +80,7 @@ Two parts: `meta` for global settings, `steps` for what happens, in order.
 | Step | Parameters | What it does |
 |---|---|---|
 | `title` / `outro` | `text, sub, hold` | Full-screen title card at the start / end |
-| `caption` | `text, read` | Bottom toast, held for `read` ms, then slides away |
+| `caption` | `text, read` | Bottom caption; waits for `read` ms and stays until the next caption or title |
 | `move` | `target, dur` | Glides the cursor to an element |
 | `click` | `target, move` | Cursor to element, then click, with click sound |
 | `type` | `target, text, cps` | Types into a field with keystroke sounds; `cps` = characters per second |
@@ -178,7 +180,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
+        with: { node-version: 24, cache: npm }
 
       - run: npm ci
       - run: npx playwright install --with-deps chromium   # system libraries for the browser
@@ -224,17 +226,49 @@ It explores your app through Playwright, picks stable selectors, and writes the 
 
 ## How it works
 
-1. Every narration line is synthesized and cached before the browser starts, so speech durations are
-   known in advance and the step timings are laid out around them.
-2. Playwright drives a clean, isolated Chromium - no extensions, no profile artifacts, nothing that
-   would leak into the frame. Frames are pulled through the DevTools screencast with exact
-   timestamps, which is what keeps the result smooth at 60 fps; Playwright's built-in recorder caps
-   out around 25 fps and drops frames on longer takes.
-3. The cursor, zoom camera, captions and title cards are rendered as an overlay inside the page, so
-   there is no compositing step and no dependency on the host window manager. The overlay re-injects
-   itself on navigation.
-4. ffmpeg assembles the frames into an even 60 fps track (`meta.fps` to change it), mixes in the
-   voice, music and click/keystroke sounds at the exact action timings, and writes the `.mp4`.
+1. Narration is prepared and cached before the browser starts.
+   Speech durations set the minimum duration of each step.
+2. Playwright performs real mouse and keyboard actions in an isolated Chromium browser.
+   DevTools captures clean page images with timestamps; cursor and camera effects do not alter the page.
+3. A separate Chromium canvas renders each output frame from those images and an action timeline.
+   Camera movement, cursor, captions and titles therefore use an exact frame clock.
+   Captured page animations still depend on the browser and machine performance.
+4. FFmpeg encodes H.264 video, preserves stereo music, normalizes narration, and mixes the soundtrack.
+   Two-pass loudness normalization targets -16 LUFS and -1.5 dBTP by default.
+   The encoded AAC track is measured again, including a peak correction when needed.
+
+Each video has a neighboring `.mp4.quality.json` report with capture settings, duration and measured audio levels.
+
+The default `meta.pacing.mode: "guided"` reserves reading time for titles and captions.
+It uses 140 words per minute and 15 characters per second, plus time to locate the text.
+Cursor pauses and pauses after actions give viewers time to notice the result.
+Use a step's `readyWhen` to wait for an asynchronous response before the pause starts.
+The final card stays visible through the end of the file.
+Set `meta.pacing.mode: "manual"` for explicitly authored timings.
+
+
+### Quality profiles
+
+| Profile | Capture | Export | Use |
+|---|---|---|---|
+| `draft` | JPEG 80, scale 1 | 30 fps, CRF 23 | Scenario checks |
+| `standard` | JPEG 95, scale 1 | 60 fps, CRF 18 | Default product demos |
+| `studio` | PNG, scale 2 | 60 fps, CRF 16 | Fine text and close camera shots |
+
+Set `meta.profile` to select a profile.
+A scale of 2 doubles physical capture resolution while keeping the same CSS viewport.
+Higher capture resolution consumes more memory and disk space; measure live page animation cadence on your machine.
+Use `meta.viewport` for an even-sized output such as `{ "width": 1280, "height": 720 }`.
+Use `meta.reducedMotion: true` for instant camera and cursor changes and reduced page animation.
+
+Generate a local demonstration without login or narration network requests:
+
+```bash
+node scripts/quality-demo.mjs standard
+node scripts/quality-demo.mjs studio
+```
+
+The full configuration, tradeoffs and verification commands are in [docs/quality.md](docs/quality.md).
 
 Three runtime dependencies, all self-contained: `playwright`, `ffmpeg-static` and `node-edge-tts`.
 Runs on macOS, Windows and Linux.

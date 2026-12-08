@@ -44,9 +44,16 @@ function loadScenario(p) {
       onVoice: (done, total) => process.stdout.write(`\r● Озвучка: ${done}/${total} реплик…`),
       onVoiceDone: ({ total, fresh }) => console.log(`\r● Озвучка: ${total} реплик готово (новых ${fresh}, из кэша ${total - fresh})`),
     });
-    console.log('● Монтаж звука (голос + музыка + клики/клавиши)…');
-    const out = build(rec, { name });
-    fs.rmSync(rec.work, { recursive: true, force: true });
+    console.log('● Монтаж видео и звука...');
+    let out;
+    try {
+      out = await build(rec, { name, onProgress: (done, total) => {
+        process.stdout.write(`\r● Монтаж: ${Math.round(done / total * 100)}%`);
+      } });
+      console.log();
+    } finally {
+      fs.rmSync(rec.work, { recursive: true, force: true });
+    }
     console.log(`✓ Готово за ${((Date.now() - t0) / 1000).toFixed(0)}с → ${out}`);
     return;
   }

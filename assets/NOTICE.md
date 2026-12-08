@@ -16,12 +16,11 @@ They ship as sensible defaults so the tool works out of the box.
 
 If you are unsure about the provenance of any bundled sample or plan wide public
 distribution, replace them with your own recordings or CC0/licensed UI sounds
-(e.g. from freesound.org CC0, or the built-in synth — see below), and update
+(e.g. from freesound.org CC0), and update
 `meta.sfx` in your scenario.
 
-## Synth fallback (no bundled samples)
+## Audio processing
 
-The in-browser engine (`src/silky.js`) can also **synthesize** click / key /
-music via the Web Audio API — no files, no licensing. This is not wired into
-the default ffmpeg audio path, but the code is there if you prefer a fully
-self-generated, guaranteed-clean soundtrack.
+The command-line recorder mixes these files with FFmpeg.
+It does not capture browser or system audio.
+Set `meta.music` or `meta.sfx` to `false` to disable either source.

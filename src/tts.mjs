@@ -31,7 +31,22 @@ export const VOICE_DEFAULTS = {
 };
 
 export function voiceConfig(meta) {
-  return meta?.voice ? { ...VOICE_DEFAULTS, ...meta.voice } : null;
+  if (!meta?.voice) return null;
+  const config = { ...VOICE_DEFAULTS, ...meta.voice };
+  for (const key of ['lead', 'pad', 'ramp', 'timeout']) {
+    if (!Number.isFinite(config[key]) || config[key] < 0 || (key === 'timeout' && config[key] === 0)) throw new Error(`Invalid voice.${key}`);
+  }
+  if (!Number.isFinite(config.duck) || config.duck < 0 || config.duck > 1) throw new Error('voice.duck must be between 0 and 1');
+  return config;
+}
+
+export function speechText(text, voice) {
+  const dictionary = Object.entries(voice.pronunciations ?? {}).sort((a, b) => b[0].length - a[0].length);
+  if (dictionary.some(([word, spoken]) => !word || typeof spoken !== 'string' || !spoken.trim())) throw new Error('voice.pronunciations requires nonempty words and pronunciations');
+  if (!dictionary.length) return text;
+  const escaped = dictionary.map(([word]) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const replacements = new Map(dictionary);
+  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}_])(?:${escaped.join('|')})(?![\\p{L}\\p{N}_])`, 'gu'), word => replacements.get(word));
 }
 
 // Что произносится на шаге. Правило одно: озвучивается `text` шага,
@@ -62,8 +77,10 @@ async function synth(text, v, dir) {
   const side = path.join(dir, key + '.json');
 
   if (fs.existsSync(mp3) && fs.existsSync(side)) {
-    const hit = JSON.parse(fs.readFileSync(side, 'utf8'));
-    if (hit.durMs > 0) return { file: mp3, durMs: hit.durMs, cached: true };
+    try {
+      const hit = JSON.parse(fs.readFileSync(side, 'utf8'));
+      if (Number.isFinite(hit.durMs) && hit.durMs > 0 && fs.statSync(mp3).size > 0) return { file: mp3, durMs: hit.durMs, cached: true };
+    } catch { /* A partial cache entry is regenerated. */ }
   }
 
   const { EdgeTTS } = await import('node-edge-tts');
@@ -73,19 +90,24 @@ async function synth(text, v, dir) {
   });
 
   let last;
+  const pending = path.join(dir, `${key}.${crypto.randomUUID()}.pending.mp3`);
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      await tts.ttsPromise(text, mp3);
-      const durMs = probeMs(mp3);
-      fs.writeFileSync(side, JSON.stringify({ text, voice: v.name, rate: v.rate, durMs }, null, 2));
+      await tts.ttsPromise(text, pending);
+      const durMs = probeMs(pending);
+      fs.renameSync(pending, mp3);
+      const metadata = pending + '.json';
+      fs.writeFileSync(metadata, JSON.stringify({ text, voice: v.name, rate: v.rate, durMs }, null, 2));
+      fs.renameSync(metadata, side);
       return { file: mp3, durMs, cached: false };
     } catch (e) {
       last = e?.message || String(e);   // библиотека отклоняет промис строкой, а не Error
-      fs.rmSync(mp3, { force: true });
-      if (attempt < 3) await sleep(700 * attempt);
+      fs.rmSync(pending, { force: true });
+      fs.rmSync(pending + '.json', { force: true });
+      if (attempt < 3) await sleep(2000 * attempt);
     }
   }
-  throw new Error(`не удалось озвучить «${text.slice(0, 50)}…»: ${last}\n  ${HINT}`);
+  throw new Error(`Не удалось озвучить "${text.slice(0, 50)}": ${last}\n  ${HINT}`);
 }
 
 // Озвучиваем весь сценарий ДО открытия браузера: тогда длительность речи известна заранее
@@ -97,17 +119,12 @@ export async function prepareVoices(scenario, v, onProgress = () => {}) {
 
   const dir = ensureDir(resolvePath(v.cache));
   let done = 0, fresh = 0;
-  const queue = texts.slice();
-
-  const worker = async () => {
-    for (let text = queue.shift(); text !== undefined; text = queue.shift()) {
-      const clip = await synth(text, v, dir);
-      clips.set(text, clip);
-      if (!clip.cached) fresh++;
-      onProgress(++done, texts.length, text);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(4, texts.length) }, worker));
+  for (const text of texts) {
+    const clip = await synth(speechText(text, v), v, dir);
+    clips.set(text, clip);
+    if (!clip.cached) fresh++;
+    onProgress(++done, texts.length, text);
+  }
 
   return { clips, total: texts.length, fresh };
 }
@@ -124,6 +141,7 @@ export function listVoices() {
       res.setEncoding('utf8');
       res.on('data', c => body += c);
       res.on('end', () => { try { ok(JSON.parse(body)); } catch (e) { fail(new Error('каталог голосов не разобрался: ' + e.message)); } });
-    }).on('error', e => fail(new Error(`каталог голосов недоступен: ${e.message}\n  ${HINT}`)));
+    }).on('error', e => fail(new Error(`каталог голосов недоступен: ${e.message}\n  ${HINT}`)))
+      .setTimeout(15000, function () { this.destroy(new Error('Voice catalog timed out')); });
   });
 }

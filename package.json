@@ -33,15 +33,16 @@
     "record": "node bin/silky.mjs record",
     "voices": "node bin/silky.mjs voices",
     "test": "node --test test/*.test.mjs",
-    "postinstall": "playwright install chromium"
+    "postinstall": "playwright install chromium",
+    "check": "node --check bin/silky.mjs && node --test test/*.test.mjs"
   },
   "dependencies": {
     "ffmpeg-static": "^5.2.0",
-    "node-edge-tts": "^1.2.10",
-    "playwright": "^1.49.0"
+    "node-edge-tts": "^1.2.12",
+    "playwright": "^1.65.2"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=24"
   },
   "license": "MIT"
 }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { frameTimeline } from '../src/build.mjs';
+import { frameCount } from '../src/timeline.mjs';
 
 const f = (file, ts) => ({ file, ts });
 
@@ -31,4 +32,18 @@ test('первый кадр после t0 не ломает раскладку',
 test('кадры с одинаковым таймстампом получают минимальную длительность, а не нулевую', () => {
   const tl = frameTimeline([f('a', 1000), f('b', 1000)], 1000, 1000);
   assert.ok(tl.every(x => x.dur > 0));
+});
+
+test('out-of-order frames and duplicate timestamps preserve the requested duration', () => {
+  const input = [f('b', 1020), f('a', 1000), f('old', 1020), f('c', 1040), f('outside', 1100)];
+  const timeline = frameTimeline(input, 1000, 1060);
+  assert.deepEqual(timeline.map(x => x.file), ['a', 'old', 'c']);
+  assert.ok(Math.abs(timeline.reduce((sum, x) => sum + x.dur, 0) - 0.06) < 1e-9);
+  assert.equal(input[0].file, 'b');
+});
+
+test('floating point sums do not append a frame to an exact two-second timeline', () => {
+  const duration = Array.from({ length: 120 }, () => 1 / 60).reduce((sum, value) => sum + value, 0);
+  assert.equal(frameCount(duration, 60), 120);
+  assert.equal(frameCount(duration + 0.001, 60), 121);
 });
