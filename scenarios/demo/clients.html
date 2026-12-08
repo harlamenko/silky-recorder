@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Клиенты | Мастерская</title>
+<style>
+  :root { --ink: #172f32; --muted: #526768; --accent: #17665c; --motion: 110ms; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: #f5f6f2; font: 23px Arial, sans-serif; }
+  aside { position: fixed; inset: 0 auto 0 0; width: 270px; padding: 48px 28px; background: #173b38; color: white; }
+  .brand { font-size: 28px; font-weight: bold; margin-bottom: 100px; }
+  .section { padding: 20px 24px; border-radius: 12px; background: #315b55; font-weight: bold; }
+  .aside-note { position: absolute; bottom: 52px; font-size: 18px; color: #c9ded7; }
+  main { margin-left: 270px; padding: 55px 70px; }
+  .topline { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 19px; }
+  .badge { padding: 10px 17px; border: 1px solid #bbc9c4; border-radius: 24px; background: white; }
+  h1 { margin: 60px 0 14px; font-size: 54px; letter-spacing: -1.5px; }
+  .intro { margin: 0 0 46px; color: var(--muted); font-size: 24px; }
+  .columns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 32px; align-items: start; }
+  .card { background: white; border: 1px solid #d5ded9; border-radius: 20px; padding: 38px; box-shadow: 0 8px 28px #173b3807; }
+  h2 { margin: 0 0 32px; font-size: 30px; letter-spacing: -.5px; }
+  label { display: block; font-size: 20px; font-weight: bold; margin-bottom: 14px; }
+  input { display: block; width: 100%; border: 1px solid #6e8580; border-radius: 10px; padding: 20px; color: var(--ink); font: inherit; }
+  input::placeholder { color: #637874; }
+  input:focus-visible, button:focus-visible { outline: 3px solid #b46c16; outline-offset: 4px; }
+  .help { color: var(--muted); font-size: 18px; margin: 14px 0 30px; }
+  button { font: bold 22px Arial, sans-serif; background: var(--accent); color: white; border: 0; border-radius: 10px; padding: 20px 30px; cursor: pointer; transition: background var(--motion) ease-out; }
+  button:hover { background: #104e46; }
+  button:active { background: #0b3d36; }
+  button:disabled { background: #526b65; cursor: default; }
+  #result { min-height: 80px; margin-top: 28px; border-radius: 12px; padding: 20px; font-size: 21px; line-height: 1.5; }
+  #result.success { background: #e6f3e9; color: #205b36; border: 1px solid #b5d2bd; }
+  ul { padding: 0; margin: 0; list-style: none; }
+  li { padding: 22px 0; border-top: 1px solid #e1e7e3; display: flex; gap: 18px; align-items: center; }
+  .avatar { display: grid; place-items: center; width: 52px; height: 52px; flex-shrink: 0; border-radius: 50%; background: #e9eeeb; font-size: 18px; font-weight: bold; }
+  .new .avatar { background: #d9eee4; color: #205b36; }
+  small { display: block; margin-top: 6px; font-size: 17px; color: var(--muted); }
+  footer { margin-top: 32px; color: var(--muted); font-size: 18px; }
+  @media (prefers-reduced-motion: reduce) { :root { --motion: 0ms; } }
+</style>
+<aside>
+  <div class="brand">Мастерская</div>
+  <div class="section">Клиенты</div>
+  <div class="aside-note">Забота начинается<br>со знакомства</div>
+</aside>
+<main>
+  <div class="topline"><span>Рабочее пространство / Клиенты</span><span class="badge">Учебный пример</span></div>
+  <h1>Каждый клиент на своём месте</h1>
+  <p class="intro">Сохраните имя, чтобы продолжить знакомство при следующем визите.</p>
+  <div class="columns">
+    <section class="card">
+      <h2>Новый клиент</h2>
+      <form>
+        <label for="name">Имя и фамилия</label>
+        <input id="name" name="name" placeholder="Например, Мария Иванова" autocomplete="off" required>
+        <p class="help">Так имя появится в списке клиентов.</p>
+        <button type="submit">Добавить клиента</button>
+      </form>
+      <div id="result" role="status" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <h2>Последние клиенты</h2>
+      <ul id="clients">
+        <li><span class="avatar">АК</span><div>Анна Кузнецова<small>Постоянный клиент</small></div></li>
+        <li><span class="avatar">ИС</span><div>Илья Соколов<small>Первый визит</small></div></li>
+      </ul>
+    </section>
+  </div>
+  <footer>Все имена в этом примере вымышлены.</footer>
+</main>
+<script>
+  document.querySelector('form').addEventListener('submit', event => {
+    event.preventDefault();
+    const name = document.querySelector('#name').value.trim();
+    if (!name) return;
+    const row = document.createElement('li');
+    row.className = 'new';
+    const avatar = document.createElement('span');
+    avatar.className = 'avatar';
+    avatar.textContent = name.split(/\s+/).map(part => part[0]).slice(0, 2).join('');
+    const info = document.createElement('div');
+    info.textContent = name;
+    const detail = document.createElement('small');
+    detail.textContent = 'Только что добавлен';
+    info.append(detail);
+    row.append(avatar, info);
+    document.querySelector('#clients').prepend(row);
+    const result = document.querySelector('#result');
+    result.className = 'success';
+    result.textContent = `${name}: клиент добавлен`;
+    document.querySelector('button').disabled = true;
+  });
+</script>
+</html>

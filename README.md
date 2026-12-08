@@ -10,9 +10,14 @@ adds click and keystroke sounds over a music bed, and writes a finished `.mp4`.
 
 **[Создать видео через ИИ-агента: простая инструкция и готовый запрос](docs/START-HERE.ru.md).**
 
-![demo](assets/silky-demo.gif)
+https://github.com/user-attachments/assets/33264d84-bb50-4ba2-b43f-0db1aa31eb60
 
-*The GIF above was produced by silky-recorder itself, from [`scenarios/wikipedia-en.json`](scenarios/wikipedia-en.json).*
+Play the video and enable sound to hear the Russian narration.
+Recorded at 1080p, 60 fps with the `studio` profile, Svetlana's voice, and automatic reading pauses.
+The example shows adding a client, with quiet background music and a close-up of the result.
+
+Recreate it with `node scripts/readme-demo.mjs`.
+The [demo script](scripts/readme-demo.mjs) uses a [bundled sample page](scenarios/demo/clients.html), so no account is needed.
 
 ---
 
